@@ -5,7 +5,7 @@ import { BorrowRecord } from './BorrowRecord';
 export class User extends Model {
     public id!: number;
     public name!: string;
-    public readonly borrowRecords?: BorrowRecord[]; // BorrowRecord tipi tanımlandı
+    public readonly borrowRecords?: BorrowRecord[];
 }
 
 User.init(

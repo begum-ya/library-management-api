@@ -14,12 +14,11 @@ export class BorrowRecord extends Model {
     public readonly createdAt!: Date;
     public readonly updatedAt!: Date;
     
-    // İlişki metodları
     public readonly book?: Book;
     public getBook!: BelongsToGetAssociationMixin<Book>;
 }
 
-// Model Tanımlama
+
 BorrowRecord.init(
     {
         id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
