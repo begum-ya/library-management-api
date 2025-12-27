@@ -6,7 +6,8 @@ import env from './config/env';
 import { sequelize } from './models';
 import { errorHandler } from './middleware/errorHandler';
 import { notFoundHandler } from './middleware/notFound';
-
+import helmet from "helmet";
+import morgan from "morgan";
 
 sequelize
     .authenticate()
@@ -18,16 +19,16 @@ sequelize
 
 const app = express();
 
-
-app.use(express.json());
+app.use(helmet());
+app.use(express.json({ limit: "1mb" }));
 
 app.use('/users', userRoutes);
 app.use('/books', bookRoutes);
 app.use('/', borrowRoutes);
 
+
 app.use(notFoundHandler);
 app.use(errorHandler);
-
 
 sequelize.sync({ force: false }) 
     .then(() => {

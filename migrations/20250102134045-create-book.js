@@ -13,6 +13,16 @@ module.exports = {
                 type: Sequelize.STRING,
                 allowNull: false,
             },
+            avg_rating: { 
+                type: Sequelize.DECIMAL(3, 2), 
+                allowNull: true, 
+                defaultValue: 0 
+            },
+            rating_count: { 
+                type: Sequelize.INTEGER, 
+                allowNull: true, 
+                defaultValue: 0 
+            },
             createdAt: {
                 type: Sequelize.DATE,
                 allowNull: false,

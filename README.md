@@ -1,226 +1,205 @@
-📚 Library Management System Backend API
+# 📚 Library Management REST API
 
-Welcome to the Library Management System Backend API! This project provides a RESTful API built with Node.js, Express.js, and Sequelize ORM, using TypeScript. It allows you to manage users, books, and borrowing/returning processes in a library.
+A RESTful Library Management Application developed with **Node.js**, **Express**, **TypeScript**, **Sequelize**, and **MySQL**.  
+The system manages users, books, and borrowing/returning workflows with proper validation, error handling, and relational integrity.
 
-🚀 1. Project Overview
+---
 
-This application manages:
+## 🚀 Features
 
-📖 Users: List, view, and create library users.
+### User Management
+- List users
+- Get user details:
+  - User name
+  - Previously borrowed books with user ratings
+  - Currently borrowed books
+- Create a new user
 
-📚 Books: List, view, and create books in the library catalog.
+### Book Management
+- List books
+- Get book details (name, average rating, rating count)
+- Create a new book
 
-🔄 Borrow/Return Books: Manage the borrowing and returning of books, including user ratings for returned books.
+> 📌 **Note:** Book viewing is optimized for high frequency by storing `avgRating` and `ratingCount` directly in the `books` table.
 
-⚙️ 2. Tech Stack
+### Borrowing System
+- Borrow a book
+- Return a book and give a rating (1–5)
+- Enforces **only one active borrower per book**
+- Prevents invalid operations (e.g., borrowing an already borrowed book)
 
-Backend: Node.js, Express.js
+---
 
-Language: TypeScript
+## 🛠️ Tech Stack
 
-Database: MySQL
+- **Node.js**
+- **Express.js**
+- **TypeScript**
+- **MySQL**
+- **Sequelize ORM**
+- **Joi** (request validation)
+- **Lodash** (data shaping)
+- **Helmet & Morgan** (security & logging)
 
-ORM: Sequelize
+---
 
-Validation: express-validator
+## 📁 Project Structure
 
-Utilities: Lodash
+```
+src/
+├── app.ts
+├── server.ts
+├── config/
+│   ├── db.ts
+│   └── env.ts    
+│   └── config.js
+├── models/
+│   ├── index.ts
+│   ├── User.ts
+│   ├── Book.ts
+│   └── BorrowRecord.ts
+├── controllers/
+│   ├── UserController.ts
+│   ├── BookController.ts
+│   └── BorrowRecordController.ts
+├── routes/
+│   ├── users.ts
+│   ├── books.ts
+│   └── borrows.ts
+├── middleware/
+│   ├── errorHandler.ts
+│   └── notFound.ts
+│   └── validation.ts
+├── errors/
+│   └── ApiError.ts
+├── utils/
+│   └── asyncHandler.ts
+├── validators/
+│   ├── users.validation.ts
+│   ├── books.validation.ts
+│   └── borrow.validation.ts
+└── ddl.sql
+```
 
-API Testing: Postman
+---
 
-🛠️ 3. Installation
+## ⚙️ Environment Variables
 
-Step 1: Clone the Repository
+Create a `.env` file in the project root:
 
-git clone https://github.com/begum-ya/library-management.git
-cd library-management
+```
+DB_HOST=localhost
+DB_USER=root
+DB_PASSWORD=
+DB_NAME=library_db
+PORT=3000
+NODE_ENV=development
+```
 
-Step 2: Install Dependencies
+---
 
+## 🗄️ Database Schema (MySQL)
+
+The project uses **MySQL 8+** with full relational constraints.
+
+### Key Design Decisions
+- Borrowing records track `returned` boolean flag
+- Only one active borrow per book is enforced at **DB level**
+- Average book ratings are stored incrementally for fast reads
+
+
+
+## ▶️ Configure Database
+
+Create a MySQL database.
+
+###  Run Migrations
+
+npm run migrate
+
+### To create the schema manually
+
+The full DDL is provided in:
+
+```
+ddl.sql
+```
+
+To create the schema manually:
+
+```bash
+mysql -u root -p library_db < ddl.sql
+```
+
+---
+
+## ▶️ Running the Application
+
+### Install dependencies
+```bash
 npm install
+```
 
-Step 3: Configure Database
-
-Create a PostgreSQL database.
-
-Update src/config/database.ts with your database credentials.
-
-const sequelize = new Sequelize('library_db', 'username', 'password', {
-    host: 'localhost',
-    dialect: 'postgres',
-    logging: false
-});
-
-Step 4: Run Migrations
-
-npm run db:migrate
-
-Step 5: Start the Server
-
+### Run in development mode
+```bash
 npm run dev
+```
 
-Your server will be running at:http://localhost:3000
+### Build & run
+```bash
+npm run build
+npm start
+```
 
-📑 4. API Documentation
+Server will start at:
+```
+http://localhost:3000
+```
 
-📌 Users
+---
 
-1. Get All Users
+## 🔗 API Endpoints
 
-Method: GET
+### Users
+| Method | Endpoint | Description |
+|------|---------|------------|
+| GET | `/users` | List users |
+| GET | `/users/:id` | Get user details |
+| POST | `/users` | Create user |
 
-Endpoint: /users
+### Books
+| Method | Endpoint | Description |
+|------|---------|------------|
+| GET | `/books` | List books |
+| GET | `/books/:id` | Get book details |
+| POST | `/books` | Create book |
 
-Response Example:
+### Borrowing
+| Method | Endpoint | Description |
+|------|---------|------------|
+| POST | `/users/:userId/borrow/:bookId` | Borrow a book |
+| POST | `/users/:userId/return/:bookId` | Return a book with rating |
 
-[
-    { "id": 1, "name": "John Doe" },
-    { "id": 2, "name": "Jane Smith" }
-]
+---
 
-2. Get User by ID
+## ❗ Error Handling
 
-Method: GET
+All errors follow a consistent structure:
 
-Endpoint: /users/:id
-
-Response Example:
-
+```json
 {
-    "id": 1,
-    "name": "John Doe",
-    "books": {
-        "past": [
-            { "name": "1984", "userScore": 9 }
-        ],
-        "present": [
-            { "name": "Brave New World" }
-        ]
+  "error": {
+    "code": "BOOK_ALREADY_BORROWED",
+    "message": "Book is already borrowed",
+    "details": {
+      "bookId": 3
     }
+  }
 }
+```
 
-3. Create User
+---
 
-Method: POST
+## 👤 Author
 
-Endpoint: /users
-
-Request Body:
-
-{
-    "name": "Alice"
-}
-
-Response Example:
-
-{
-    "id": 3,
-    "name": "Alice"
-}
-
-📌 Books
-
-1. Get All Books
-
-Method: GET
-
-Endpoint: /books
-
-Response Example:
-
-[
-    { "id": 1, "name": "1984" },
-    { "id": 2, "name": "Brave New World" }
-]
-
-2. Get Book by ID
-
-Method: GET
-
-Endpoint: /books/:id
-
-Response Example (Scored Book):
-
-{
-    "id": 1,
-    "name": "1984",
-    "score": "8.5"
-}
-
-Response Example (Unscored Book):
-
-{
-    "id": 2,
-    "name": "Dune",
-    "score": -1
-}
-
-3. Create Book
-
-Method: POST
-
-Endpoint: /books
-
-Request Body:
-
-{
-    "name": "Neuromancer"
-}
-
-Response Example:
-
-{
-    "id": 3,
-    "name": "Neuromancer"
-}
-
-📌 Borrow/Return Books
-
-1. Borrow a Book
-
-Method: POST
-
-Endpoint: /users/:userId/borrow/:bookId
-
-Response Example:
-
-{
-    "message": "Book borrowed successfully"
-}
-
-Error Responses:
-
-{
-    "error": "This book is currently borrowed by another user"
-}
-
-2. Return a Book
-
-Method: POST
-
-Endpoint: /users/:userId/return/:bookId
-
-Request Body:
-
-{
-    "userScore": 9
-}
-
-Response:
-
-{
-    "message": "Book returned successfully",
-    "score": 9
-}
-
-🧪 5. Testing the API
-
-Use Postman or similar tools for testing the endpoints.
-
-Verify database entries using a SQL client.
-
-📬 6. Support
-
-If you encounter any issues or have questions, feel free to open an issue on the repository.
-
-Happy Coding! 🚀📚
+Begüm Yazıcı

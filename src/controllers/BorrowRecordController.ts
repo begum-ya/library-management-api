@@ -2,41 +2,36 @@ import { Request, Response } from 'express';
 import { BorrowRecord } from '../models/BorrowRecord';
 import { Book, User } from '../models';
 import _ from 'lodash';
+import { ApiError } from '../errors/ApiError';
 
 export const borrowBook = async (req: Request, res: Response): Promise<void> => {
-    const userId = Number(req.params.userId);
-    const bookId = Number(req.params.bookId);
+   const userId = Number(req.params.userId);
+   const bookId = Number(req.params.bookId);
 
-      // Check if the user or book not null
-        if (_.some([userId, bookId], _.isNaN)) {
-            res.status(400).json({ error: 'Invalid userId or bookId.' });
-            return;
-        }
-
+  if (!Number.isInteger(userId) || userId <= 0 || !Number.isInteger(bookId) || bookId <= 0) {
+    throw ApiError.badRequest("userId and bookId must be positive integers", {
+      userId: req.params.userId,
+      bookId: req.params.bookId
+    });
+  }
         // Check if the user and book exists
         const [user, book] = await Promise.all([
             User.findByPk(userId),
             Book.findByPk(bookId)
         ]);
     
-        if (_.isNil(user)) {
-            res.status(404).json({ error: 'User not found.' });
-            return;
-        }
-    
-        if (_.isNil(book)) {
-            res.status(404).json({ error: 'Book not found.' });
-            return;
-        }
+        
+
+    if (!user) throw ApiError.notFound("USER_NOT_FOUND", "User not found", { userId });
+    if (!book) throw ApiError.notFound("BOOK_NOT_FOUND", "Book not found", { bookId });
 
         // Check if the book is already borrowed
         const existingRecord = await BorrowRecord.findOne({
             where: { bookId, returnedAt: null }
         });
     
-        if (!_.isNil(existingRecord)) {
-            res.status(409).json({ error: 'Book is already borrowed.' });
-            return;
+        if (existingRecord) {
+        throw ApiError.conflict("BOOK_ALREADY_BORROWED", "Book is already borrowed", { bookId });
         }
 
         await BorrowRecord.create({
@@ -53,33 +48,27 @@ export const borrowBook = async (req: Request, res: Response): Promise<void> => 
 export const returnBook = async (req: Request, res: Response): Promise<void> => {
     const userId = Number(req.params.userId);
     const bookId = Number(req.params.bookId);
-    const score = Number(req.body.score);
+    const score = Number(req.body?.score);
 
-    if (_.some([userId, bookId], _.isNaN)) {
-        res.status(400).json({ error: 'Invalid userId or bookId.' });
-        return;
+    if (!Number.isInteger(userId) || userId <= 0 || !Number.isInteger(bookId) || bookId <= 0) {
+        throw ApiError.badRequest("userId and bookId must be positive integers", {
+        userId: req.params.userId,
+        bookId: req.params.bookId
+        });
     }
-    
-    if (_.isNaN(score)) {
-        res.status(400).json({ error: 'Invalid score. It must be a numeric value.' });
-        return;
+
+    if (!Number.isInteger(score) || score < 1 || score > 10) {
+        throw ApiError.badRequest("score must be an integer between 1 and 10", { score: req.body?.score });
     }
+
     // Check if user and book exists
-
     const [user, book] = await Promise.all([
         User.findByPk(userId),
         Book.findByPk(bookId)
     ]);
 
-    if (_.isNil(user)) {
-        res.status(404).json({ error: 'User not found.' });
-        return;
-    }
-
-    if (_.isNil(book)) {
-        res.status(404).json({ error: 'Book not found.' });
-        return;
-    }
+    if (!user) throw ApiError.notFound("USER_NOT_FOUND", "User not found", { userId });
+    if (!book) throw ApiError.notFound("BOOK_NOT_FOUND", "Book not found", { bookId });
 
 
     // Check if the book is borrowed
@@ -87,9 +76,11 @@ export const returnBook = async (req: Request, res: Response): Promise<void> => 
         where: { userId, bookId, returnedAt: null }
     });
 
-    if (_.isNil(borrowRecord)) {
-        res.status(404).json({ error: 'No active borrow record found for this user and book.' });
-        return;
+     if (!borrowRecord) {
+      throw ApiError.notFound("BORROWING_NOT_FOUND", "No active borrow record found for this user and book", {
+        userId,
+        bookId
+      });
     }
     
     borrowRecord.returnedAt = new Date();
@@ -97,5 +88,16 @@ export const returnBook = async (req: Request, res: Response): Promise<void> => 
     borrowRecord.score = score;
     await borrowRecord.save();
 
+     if ((book as any).avgRating !== undefined && (book as any).ratingCount !== undefined) {
+      const oldCount = Number((book as any).ratingCount ?? 0);
+      const oldAvg = Number((book as any).avgRating ?? 0);
+
+      const newCount = oldCount + 1;
+      const newAvg = (oldAvg * oldCount + score) / newCount;
+
+      (book as any).ratingCount = newCount;
+      (book as any).avgRating = newAvg;
+      await book.save();
+     }
     res.status(204).send();
 };

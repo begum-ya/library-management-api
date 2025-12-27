@@ -3,24 +3,23 @@ import { User } from '../models/User';
 import { BorrowRecord } from '../models/BorrowRecord';
 import _ from 'lodash';
 import { Book } from '../models';
+import { createUserSchema } from "../validators/users.validation";
+import { ApiError } from '../errors/ApiError';
 
 export const getUsers = async (req: Request, res: Response) => {
     const users = await User.findAll();
 
-    if (_.isEmpty(users)) {
-        res.status(404).json({ error: 'No users found.' });
-        return;
+   if (!users) {
+            throw ApiError.notFound("USER_NOT_FOUND", "User not found");
     }
      res.status(200).json(users);
 };
 
 export const getUser = async (req: Request, res: Response): Promise<void> => {
-    const userId = parseInt(req.params.id);
-     
-    if (_.isNaN(userId)) {
-        res.status(400).json({ error: 'User ID must be a valid number.' });
-        return;
-    }
+ const userId = Number(req.params.id);
+  if (!Number.isInteger(userId) || userId <= 0) {
+    throw ApiError.badRequest("User ID must be a positive integer", { id: req.params.id });
+  }
 
         
     const user = await User.findByPk(userId, {
@@ -39,32 +38,30 @@ export const getUser = async (req: Request, res: Response): Promise<void> => {
         ]
     });
 
-         if (_.isEmpty(user)) {
-            res.status(404).json({ error: `User with ID ${userId} not found.` });
-            return;
+         if (!user) {
+            throw ApiError.notFound("USER_NOT_FOUND", "User not found", { id: userId });
         }
 
         const groupedBooks = _.groupBy(user?.borrowRecords, (record: BorrowRecord) => {
             return record.returnedAt ? 'past' : 'present';
         });
     
-        const pastBooks = groupedBooks['past']?.map(record => ({
+        const past = groupedBooks['past']?.map(record => ({
             name: record.book?.name,
             userScore: record.score
         })) || [];
     
-        const presentBooks = groupedBooks['present']?.map(record => ({
+        const present = groupedBooks['present']?.map(record => ({
             name: record.book?.name
         })) || [];
 
-        res.status(200).json({ id: user?.id, name: user?.name, books: { pastBooks, presentBooks } });
+        res.status(200).json({ id: user?.id, name: user?.name, books: { past, present } });
 };
 
 export const createUser = async (req: Request, res: Response): Promise<void> => {
-    const { name } = req.body;
-    if (_.isEmpty(_.trim(name))) {
-        res.status(400).json({ error: 'Name is required.' });
-        return;
+   const name = String(req.body.name ?? "").trim();
+    if (!name) {
+        throw ApiError.badRequest("Name is required");
     }
     const user = await User.create({ name: name });
    

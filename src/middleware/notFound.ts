@@ -1,5 +1,7 @@
-import { Request, Response } from 'express';
+import { Request, Response } from "express";
 
-export const notFoundHandler = (req: Request, res: Response) => {
-    res.status(404).json({ error: 'Route not found' });
-};
+export function notFoundHandler(_req: Request, res: Response) {
+  res.status(404).json({
+    error: { code: "NOT_FOUND", message: "Route not found" }
+  });
+}

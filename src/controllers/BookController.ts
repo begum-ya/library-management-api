@@ -2,59 +2,62 @@ import { Request, Response } from 'express';
 import { Book } from '../models/Book';
 import { BorrowRecord } from '../models';
 import _ from 'lodash';
+import { ApiError } from '../errors/ApiError';
+import { createBookSchema } from '../validators/books.validation';
 
 export const getBooks = async (req: Request, res: Response): Promise<void> => {
-    const books = await Book.findAll();
+    const books = await Book.findAll({
+        attributes: ["id", "name"],
+        order: [["id", "ASC"]]
+    });
 
-    if (_.isEmpty(books)) {
-        res.status(404).json({ error: 'No books found.' });
-        return;
+    if (!books) {
+        throw ApiError.notFound("BOOK_NOT_FOUND", "book not found");
     }
 
     res.status(200).json(books);
 };
 
 export const getBook = async (req: Request, res: Response): Promise<void> => {
-    const bookId = parseInt(req.params.id);
-
-    if (_.isNaN(bookId)) {
-        res.status(400).json({ error: 'Invalid book ID. It must be a number.' });
-        return;
+    const bookId = Number(req.params.id);
+    if (!Number.isInteger(bookId) || bookId <= 0) {
+        throw ApiError.badRequest("Book ID must be a positive integer", { id: req.params.id });
     }
 
-    const book = await Book.findByPk(bookId);
+   const book = await Book.findByPk(bookId, {
+    attributes: ["id", "name", "avgRating", "ratingCount"]
+    });
 
-    if (_.isEmpty(book)) {
-        res.status(404).json({ error: `Book with ID ${bookId} not found.` });
-        return;
+    if (!book) {
+        throw ApiError.notFound("BOOK_NOT_FOUND", "Book not found", { id: bookId });
     }
-    
-    const borrows = await BorrowRecord.findAll({ where: { bookId: bookId, returned:true } });
 
-    const score =
-        borrows.length > 0
-            ? borrows.reduce((sum, b) => sum + (b.score || 0), 0) / borrows.length
-            : -1;
-
-    res.status(200).json({ id: book.id, name: book.name, score });
+     res.status(200).json({
+        id: book.id,
+        name: book.name,
+        score: (Number(book.ratingCount) === 0)?-1:String(book.avgRating)
+    });
 };
 
 export const createBook = async (req: Request, res: Response): Promise<void> => {
-    const { name } = req.body;
+   const { error, value } = createBookSchema.validate(req.body, {
+    abortEarly: false,
+    stripUnknown: true
+  });
 
-    if (_.isEmpty(name)) {
-         res.status(400).json({ error: 'Book name is required.' });
-         return;
-    }
-
-    const existingBook= await Book.findOne({
-        where: { name }
+  if (error) {
+    throw ApiError.badRequest("Request body validation failed", {
+      issues: error.details.map((d) => ({ message: d.message, path: d.path }))
     });
+  }
 
-    if (!_.isNil(existingBook)) {
-        res.status(409).json({ error: 'Book is already added.' });
-        return;
-    }
-    const book = await Book.create({ name: name });
-    res.status(201).json(book);
+  const name = String(value.name).trim();
+
+  const existing = await Book.findOne({ where: { name } });
+  if (existing) {
+    throw ApiError.conflict("VALIDATION_ERROR", "Book is already added", { name });
+  }
+
+  const book = await Book.create({ name });
+  res.status(201).json(book);
 };
